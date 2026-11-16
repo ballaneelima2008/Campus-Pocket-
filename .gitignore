@@ -9,3 +9,4 @@
 node_modules/
 dist/
 .vite/
+third_party/cpp-httplib/*
