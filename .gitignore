@@ -1,0 +1,11 @@
+/build/
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+.DS_Store
+
+# Frontend generated files
+node_modules/
+dist/
+.vite/
