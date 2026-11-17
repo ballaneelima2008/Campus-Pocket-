@@ -9,4 +9,14 @@
 node_modules/
 dist/
 .vite/
+
+# Third-party dependencies
 third_party/cpp-httplib/*
+
+# Backup and temporary files
+*.backup
+*.bak
+*.tmp
+
+# Unused development SQL file
+src/database.src

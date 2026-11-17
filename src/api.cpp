@@ -124,6 +124,51 @@ bool json_string_property(const std::string& body,
     return false;
 }
 
+
+bool json_integer_property(const std::string& body,
+                          const std::string& key,
+                          std::int64_t& value) {
+    const std::string marker = "\"" + key + "\"";
+    std::size_t pos = body.find(marker);
+
+    if (pos == std::string::npos) return false;
+
+    pos = body.find(':', pos + marker.size());
+    if (pos == std::string::npos) return false;
+
+    ++pos;
+
+    while (pos < body.size() &&
+           (body[pos] == ' ' || body[pos] == '\t' ||
+            body[pos] == '\r' || body[pos] == '\n')) {
+        ++pos;
+    }
+
+    const std::size_t start = pos;
+
+    while (pos < body.size() &&
+           body[pos] >= '0' && body[pos] <= '9') {
+        ++pos;
+    }
+
+    if (start == pos) return false;
+
+    if (pos < body.size() &&
+        body[pos] != ',' && body[pos] != '}' &&
+        body[pos] != ' ' && body[pos] != '\t' &&
+        body[pos] != '\r' && body[pos] != '\n') {
+        return false;
+    }
+
+    try {
+        std::size_t consumed = 0;
+        value = std::stoll(body.substr(start, pos - start), &consumed);
+        return consumed == pos - start;
+    } catch (const std::exception&) {
+        return false;
+    }
+}
+
 bool add_amount(std::int64_t& total, std::int64_t amount) {
     if (amount > 0 &&
         total > std::numeric_limits<std::int64_t>::max() - amount) {
@@ -373,7 +418,137 @@ int main() {
                 }
             });
 
-        std::cout << "CampusPocket API starting at http://localhost:8080\n";
+
+       // POST: Create or update a monthly category budget.
+       server.Post("/api/category-budgets",
+           [&database](const httplib::Request& request,
+                       httplib::Response& response) {
+               try {
+                   std::string category;
+                   std::int64_t month;
+                   std::int64_t year;
+                   std::int64_t amount_paise;
+
+                   if (!json_string_property(
+                           request.body, "category", category)) {
+                       send_error(response, 400,
+                           "category must be a string.");
+                       return;
+                   }
+
+                   if (!json_integer_property(
+                           request.body, "month", month) ||
+                       !json_integer_property(
+                           request.body, "year", year) ||
+                       !json_integer_property(
+                           request.body, "amountPaise", amount_paise)) {
+                       send_error(response, 400,
+                           "month, year, and amountPaise must be integers.");
+                       return;
+                   }
+
+                   if (month < 1 || month > 12 ||
+                       year < 2000 ||
+                       year > std::numeric_limits<int>::max() ||
+                       amount_paise <= 0) {
+                       send_error(response, 400,
+                           "Invalid month, year, or budget amount.");
+                       return;
+                   }
+
+                   CategoryBudget budget{
+                       category,
+                       static_cast<int>(month),
+                       static_cast<int>(year),
+                       Money::from_paise(amount_paise)
+                   };
+
+                   database.save_category_budget(budget);
+
+                   send_json(response,
+                       "{\"message\":\"Category budget saved\"}");
+
+               } catch (const std::invalid_argument& error) {
+                   send_error(response, 400, error.what());
+               } catch (const std::exception& error) {
+                   send_error(response, 500, error.what());
+               }
+           });
+
+       // GET: Retrieve monthly category budget summaries.
+       server.Get("/api/category-budgets",
+           [&database](const httplib::Request& request,
+                       httplib::Response& response) {
+               try {
+                   if (!request.has_param("month") ||
+                       !request.has_param("year")) {
+                       send_error(response, 400,
+                           "month and year query parameters are required.");
+                       return;
+                   }
+
+                   const std::string month_text =
+                       request.get_param_value("month");
+                   const std::string year_text =
+                       request.get_param_value("year");
+
+                   std::size_t month_used = 0;
+                   std::size_t year_used = 0;
+
+                   const int month = std::stoi(month_text, &month_used);
+                   const int year = std::stoi(year_text, &year_used);
+
+                   if (month_used != month_text.size() ||
+                       year_used != year_text.size()) {
+                       send_error(response, 400,
+                           "month and year must be integers.");
+                       return;
+                   }
+
+                   const auto summaries =
+                       database.list_category_budget_summaries(month, year);
+
+                   std::string body =
+                       "{\"month\":" + std::to_string(month) +
+                       ",\"year\":" + std::to_string(year) +
+                       ",\"budgets\":[";
+
+                   bool first = true;
+
+                   for (const auto& summary : summaries) {
+                       if (!first) body += ',';
+                       first = false;
+
+                       body +=
+                           "{\"category\":\"" +
+                           json_escape(summary.budget.category) +
+                           "\",\"budgetPaise\":" +
+                           std::to_string(summary.budget.amount.paise()) +
+                           ",\"spentPaise\":" +
+                           std::to_string(summary.spent.paise()) +
+                           ",\"remainingPaise\":" +
+                           std::to_string(summary.remaining.paise()) +
+                           ",\"percentageUsed\":" +
+                           std::to_string(summary.percentage_used) +
+                           ",\"overBudget\":" +
+                           (summary.over_budget ? "true" : "false") +
+                           "}";
+                   }
+
+                   body += "]}";
+                   send_json(response, body);
+
+               } catch (const std::invalid_argument& error) {
+                   send_error(response, 400, error.what());
+               } catch (const std::out_of_range&) {
+                   send_error(response, 400,
+                       "month or year is out of range.");
+               } catch (const std::exception& error) {
+                   send_error(response, 500, error.what());
+               }
+           });
+
+       std::cout << "CampusPocket API starting at http://localhost:8080\n";
         std::cout << "Database: campuspocket.db\n";
         std::cout << "Press Ctrl+C to stop the API.\n";
 

@@ -150,3 +150,164 @@ tbody tr:last-child td { border-bottom: 0; }
 @media (max-width: 1200px) { .sidebar { width: 220px; } .main-content { margin-left: 220px; } .topbar { padding: 0 27px; } .page-content { padding: 30px 27px 18px; } .summary-grid { gap: 11px; } .summary-card { padding: 18px 16px; } .analytics-grid { grid-template-columns: minmax(0, 1.4fr) minmax(260px, 1fr); gap: 12px; } .panel { padding: 18px; } }
 @media (max-width: 900px) { .sidebar { width: 72px; padding: 22px 10px 12px; align-items: center; } .brand { padding: 0; } .brand > span:last-child, .side-label, .nav-item:not(.active)::after, .nav-item { font-size: 0; } .nav-item { justify-content: center; width: 47px; height: 45px; padding: 0; } .nav-item svg { flex-shrink: 0; } .nav-item.active { font-size: 0; } .side-nav { margin-top: 35px; } .tools-label, .sidebar-bottom { display: none; } .main-content { margin-left: 72px; } .analytics-grid { grid-template-columns: 1fr; } .category-panel { display: grid; grid-template-columns: 1fr 1fr; align-items: center; } .category-panel .panel-heading { grid-column: 1 / -1; } .donut-wrap { grid-row: span 1; } .category-legend { margin-top: 0; } }
 @media (max-width: 600px) { .topbar { height: 60px; padding: 0 15px; } .date-label, .breadcrumb { font-size: 10px; } .top-actions { gap: 9px; } .page-content { padding: 25px 13px 14px; } .welcome-row { align-items: flex-start; flex-direction: column; gap: 17px; } .welcome-row h1 { font-size: 27px; } .summary-grid { grid-template-columns: 1fr; gap: 10px; } .summary-card { padding: 17px; } .metric-value { margin: 10px 0; } .analytics-grid { margin-top: 13px; } .panel { padding: 15px; } .trend-chart { height: 205px; } .category-panel { display: block; } .category-legend { margin-top: 0; } .transactions-panel { margin-top: 13px; } .table-toolbar { align-items: stretch; flex-direction: column; } .search-box { width: 100%; } .filter-buttons { align-self: flex-start; } .page-footer { flex-direction: column; } .profile { justify-content: center; } }
+/* Monthly Category Budgets */
+
+.budgets-panel {
+  margin-top: 20px;
+}
+
+.budgets-panel .panel-heading input {
+  padding: 8px 10px;
+  border: 1px solid #eceef5;
+  border-radius: 7px;
+  color: #777b90;
+  background: white;
+  font-size: 11px;
+  outline: none;
+}
+
+.budget-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  align-items: end;
+  gap: 14px;
+  margin: 22px 0;
+}
+
+.budget-form label {
+  display: grid;
+  gap: 8px;
+  color: #777b90;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.budget-form input,
+.budget-form select {
+  width: 100%;
+  min-height: 41px;
+  padding: 9px 11px;
+  border: 1px solid #e7e9f1;
+  border-radius: 8px;
+  background: white;
+  color: #303246;
+  font-size: 12px;
+  outline: none;
+}
+
+.budget-form input:focus,
+.budget-form select:focus,
+.budgets-panel .panel-heading input:focus {
+  border-color: #9a8bed;
+  box-shadow: 0 0 0 3px #7865e915;
+}
+
+.budget-form button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.budget-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.budget-card {
+  min-width: 0;
+  padding: 17px;
+  border: 1px solid #eceef5;
+  border-radius: 11px;
+  background: #fff;
+}
+
+.budget-card-top,
+.budget-amounts,
+.budget-card-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.budget-card-top strong {
+  color: #35374a;
+  font-size: 12px;
+}
+
+.budget-status,
+.budget-danger {
+  padding: 5px 8px;
+  border-radius: 5px;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.budget-status {
+  color: #38987e;
+  background: #e8f7f1;
+}
+
+.budget-danger {
+  color: #d47d70;
+  background: #fff0ed;
+}
+
+.budget-amounts {
+  margin-top: 17px;
+  color: #85889b;
+  font-size: 10px;
+}
+
+.budget-progress {
+  height: 8px;
+  margin: 13px 0;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #f0eff7;
+}
+
+.budget-progress-fill {
+  height: 100%;
+  border-radius: 10px;
+  background: #7865e9;
+  transition: width 0.3s ease;
+}
+
+.budget-progress-fill.over {
+  background: #e78377;
+}
+
+.budget-card-bottom {
+  color: #999bad;
+  font-size: 10px;
+}
+
+.budget-card-bottom strong {
+  color: #45a78d;
+  font-size: 10px;
+}
+
+.budget-card-bottom strong:has(+ span) {
+  color: #e78377;
+}
+
+@media (max-width: 768px) {
+  .budget-form {
+    grid-template-columns: 1fr;
+  }
+
+  .budget-list {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .budgets-panel .panel-heading {
+    flex-direction: column;
+  }
+
+  .budget-card {
+    padding: 14px;
+  }
+}

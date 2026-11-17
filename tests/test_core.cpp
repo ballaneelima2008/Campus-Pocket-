@@ -105,16 +105,53 @@ void test_database() {
             Transaction invalid{"", "", "Food", TransactionType::Expense, Money::parse("10")};
             (void)db.save_transaction(invalid);
         }, "database rejects empty descriptions");
+
+        db.save_category_budget({
+            "Food", 11, 2026, Money::parse("100")
+        });
+
+        Transaction cashback{
+            "", "Cashback", "Food", TransactionType::Income, Money::parse("50")
+        };
+        db.save_transaction(cashback);
+
+        auto summaries = db.list_category_budget_summaries(11, 2026);
+
+        check(summaries.size() == 1, "database lists monthly category budgets");
+
+        if (!summaries.empty()) {
+            check(summaries[0].spent == Money::parse("120.50"),
+                  "budget counts expenses and ignores income");
+            check(summaries[0].remaining == Money::parse("-20.50"),
+                  "budget calculates remaining amount");
+            check(summaries[0].percentage_used == 120,
+                  "budget calculates percentage used");
+            check(summaries[0].over_budget,
+                  "budget detects overspending");
+        }
+
+        db.save_category_budget({
+            "Food", 11, 2026, Money::parse("200")
+        });
+
+        summaries = db.list_category_budget_summaries(11, 2026);
+
+        if (!summaries.empty()) {
+            check(summaries[0].remaining == Money::parse("79.50"),
+                  "saving existing budget updates its amount");
+            check(!summaries[0].over_budget,
+                  "updated budget clears overspending");
+        }
     }
     {
         campuspocket::Database db(path);
         const auto all = db.list_transactions();
-        check(all.size() == 2, "transactions persist after reopening database");
+        check(all.size() == 3, "transactions persist after reopening database");
         check(all[0].id == "TX-1" && all[1].id == "TX-2", "transaction IDs remain stable after reopening");
         check(db.delete_transaction("TX-1"), "delete existing transaction");
         check(!db.delete_transaction("TX-999"), "deleting missing transaction reports false");
         Transaction next{"", "Bus", "Travel", TransactionType::Expense, Money::parse("30")};
-        check(db.save_transaction(next) == "TX-3", "database IDs do not collide after deletion");
+        check(db.save_transaction(next) == "TX-4", "database IDs do not collide after deletion");
     }
     std::remove(path.c_str());
     std::remove((path + "-journal").c_str());

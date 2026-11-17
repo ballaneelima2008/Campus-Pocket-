@@ -1,102 +1,299 @@
 # CampusPocket
 
-**CampusPocket** is a C++17 command-line budgeting app for students managing an allowance. Version 0.2 builds on the original core model by adding SQLite persistence, stable transaction IDs, deletion, and spending summaries.
+**A full-stack personal budgeting application built for students.**
+
+CampusPocket helps students track their income, manage expenses, monitor category-wise budgets, and understand their monthly spending through a dashboard.
+
+The application combines a C++17 backend, SQLite database, and React frontend. It also includes a standalone command-line interface.
 
 ## Features
 
-- **Exact money arithmetic:** rupees are parsed and stored as integer paise, avoiding binary floating-point currency errors.
-- **Income and expenses:** each ledger entry has a generated ID, description, category, type, and positive amount.
-- **Persistent local ledger:** SQLite stores transactions between application runs.
-- **Balance calculation:** balance is derived from the ledger instead of being independently edited and drifting out of sync.
-- **Safe-to-spend planning:** subtracts upcoming essential expenses and protected savings, then divides the remaining amount by the days until the next allowance.
-- **Shortfall warning:** identifies when reservations and savings exceed available funds.
-- **Spending report:** shows total income, expenses, net balance, and expenses grouped by category.
-- **Transaction deletion:** remove an entry by its generated ID.
-- **Automated tests:** CTest checks money parsing, balance and budget calculations, input validation, database persistence, stable IDs, and deletion.
+### Financial Management
+- Record income and expenses.
+- Store transactions persistently using SQLite.
+- Generate stable transaction IDs.
+- Delete transactions using their IDs.
+- Calculate the current balance from transaction records.
+- Use integer paise for accurate currency calculations.
+
+### Budget Management
+- Create monthly category budgets.
+- Monitor spending against category limits.
+- View monthly financial summaries.
+- Track income, expenses, and net balance.
+- Calculate daily safe-to-spend estimates using the budgeting functionality.
+
+### Dashboard
+- React-based user interface.
+- Visual financial summaries.
+- Category-wise spending information.
+- Charts powered by Recharts.
+- Responsive frontend styling.
+
+### Additional Features
+- Standalone C++ command-line application.
+- REST API for frontend-backend communication.
+- SQLite persistence.
+- Automated C++ tests.
+
+## Technology Stack
+
+| Component | Technology |
+|---|---|
+| Frontend | React 19 |
+| Programming Language | TypeScript |
+| Frontend Build Tool | Vite |
+| Charts | Recharts |
+| Icons | Lucide React |
+| Backend | C++17 |
+| HTTP Server | cpp-httplib |
+| Database | SQLite |
+| Build System | CMake |
+| Testing | CTest |
+
+## Architecture
+
+```text
+                 CampusPocket
+                      |
+          +-----------+-----------+
+          |                       |
+     React Frontend          C++ Backend
+     TypeScript              REST API
+     Vite                    cpp-httplib
+          |                       |
+          |       HTTP            |
+          +-----------------------+
+                      |
+                      v
+                 SQLite Database
+                      |
+                      v
+               Persistent Records
+```
+
+The frontend communicates with the backend through REST API endpoints. The backend handles financial operations and stores transaction and budget information in SQLite.
+
+## Project Structure
+
+```text
+CampusPocket/
+|
+|-- campuspocket-frontend/
+|   |-- public/
+|   |-- src/
+|   |   |-- App.tsx
+|   |   |-- App.css
+|   |   |-- index.css
+|   |   |-- main.tsx
+|   |-- package.json
+|   |-- vite.config.ts
+|
+|-- include/
+|   |-- campuspocket/
+|       |-- budget.hpp
+|       |-- category_budget.hpp
+|       |-- database.hpp
+|       |-- money.hpp
+|       |-- transaction.hpp
+|
+|-- src/
+|   |-- api.cpp
+|   |-- budget.cpp
+|   |-- database.cpp
+|   |-- main.cpp
+|   |-- money.cpp
+|   |-- transaction.cpp
+|
+|-- tests/
+|   |-- test_core.cpp
+|
+|-- third_party/
+|   |-- cpp-httplib/
+|
+|-- CMakeLists.txt
+|-- README.md
+|-- .gitignore
+```
 
 ## Requirements
 
-- C++17 compiler (GCC 10+ or a recent Clang)
-- CMake 3.16+
-- SQLite 3 development headers and library
+- C++17-compatible compiler
+- CMake 3.16 or newer
+- SQLite3 development library
+- Node.js and npm
+- Git
 
-On Ubuntu or WSL Ubuntu:
+### Install dependencies on Ubuntu / WSL
 
 ```bash
 sudo apt update
 sudo apt install build-essential cmake sqlite3 libsqlite3-dev
 ```
 
-## Build and test
+Install Node.js and npm if they are not already available.
 
-Run these commands from the project root:
+## Getting Started
+
+### 1. Clone the repository
+
+```bash
+git clone <YOUR-GITHUB-REPOSITORY-URL>
+cd CampusPocket
+```
+
+Replace the placeholder with your actual repository URL.
+
+### 2. Build the C++ backend
+
+From the project root:
 
 ```bash
 cmake -S . -B build
 cmake --build build -j2
+```
+
+### 3. Run automated tests
+
+```bash
 ctest --test-dir build --output-on-failure
 ```
 
-Start the app:
+### 4. Start the backend API
+
+From the project root:
+
+```bash
+./build/campuspocket_api
+```
+
+The API listens on:
+
+```text
+http://localhost:8080
+```
+
+The default SQLite database is created in the current working directory.
+
+### 5. Start the React frontend
+
+Open a second terminal and navigate to the frontend directory:
+
+```bash
+cd campuspocket-frontend
+```
+
+Install dependencies:
+
+```bash
+npm install
+```
+
+Start the development server:
+
+```bash
+npm run dev
+```
+
+Open the local URL printed by Vite in your browser.
+
+The Vite development server proxies `/api` requests to the backend at `http://localhost:8080`.
+
+## REST API
+
+The backend exposes the following endpoints:
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/health` | Check API health |
+| GET | `/api/transactions` | Retrieve transactions |
+| POST | `/api/transactions` | Create a transaction |
+| DELETE | `/api/transactions/:id` | Delete a transaction |
+| GET | `/api/summary` | Retrieve financial summary |
+| GET | `/api/category-budgets` | Retrieve category budgets |
+| POST | `/api/category-budgets` | Create or manage category budgets |
+
+The API uses HTTP requests and JSON responses to communicate with the React frontend.
+
+## Command-Line Application
+
+CampusPocket also includes a standalone CLI application.
+
+Build it using:
+
+```bash
+cmake --build build -j2
+```
+
+Run it using:
 
 ```bash
 ./build/campuspocket
 ```
 
-By default, the application creates `campuspocket.db` in the current working directory. A different database file can be supplied as the first argument:
+The CLI supports:
+
+1. Add income.
+2. Add expenses.
+3. View transactions and balance.
+4. Calculate a daily safe-to-spend estimate.
+5. Delete transactions by ID.
+6. View spending summaries.
+7. Exit.
+
+## Testing
+
+Run the automated test suite:
 
 ```bash
-./build/campuspocket ./data/neelima-budget.db
+ctest --test-dir build --output-on-failure
 ```
 
-Make sure the directory for a custom database path already exists.
+The C++ tests cover core financial calculations, money handling, input validation, database persistence, transaction IDs, and deletion.
 
-## Menu
+## Financial Design
 
-1. Add income
-2. Add expense
-3. View transactions and current balance
-4. Calculate a daily safe-to-spend estimate
-5. Delete a transaction by ID, such as `TX-3`
-6. View total income, expenses, net balance, and category totals
-7. Exit
+CampusPocket uses integer paise instead of floating-point arithmetic for currency calculations.
 
-Example flow: record an allowance as income, record purchases as expenses, then open the report or calculate a daily limit. Entries remain in the database after the program exits.
-
-## Design
+For example:
 
 ```text
-src/main.cpp
-   |  user input / output
-   v
-Database (SQLite) ------> transactions table
-   |                           |
-   v                           v
-Transaction ledger ------> calculate_balance()
-                               |
-                               v
-                         calculate_budget()
+₹125.50 = 12550 paise
 ```
 
-- `include/campuspocket/money.hpp`, `src/money.cpp`: fixed-precision currency type.
-- `include/campuspocket/transaction.hpp`, `src/transaction.cpp`: ledger model and balance calculation.
-- `include/campuspocket/budget.hpp`, `src/budget.cpp`: budget rules and shortfall detection.
-- `include/campuspocket/database.hpp`, `src/database.cpp`: SQLite storage, stable IDs, validation, and deletion.
-- `src/main.cpp`: command-line interface.
-- `tests/test_core.cpp`: automated core and persistence tests.
+This avoids common floating-point precision problems when handling money.
 
-The database uses a primary key generated by SQLite. Human-readable IDs (`TX-1`, `TX-2`, ...) are derived from that key, so IDs remain stable when the app restarts and are not reused after a deletion. Prepared statements are used for user-supplied values.
+The balance is calculated from recorded transactions instead of being independently modified.
 
-## Financial assumptions and limitations
+## Limitations
 
-- Income is counted only after it is recorded as received.
-- Expenses must be positive; a refund can be recorded as income under a suitable category.
-- A reservation is deducted for planning but does not itself move money between accounts.
-- The ledger can show a negative balance if recorded expenses exceed recorded income. The budget calculator asks the user to resolve that situation before producing a daily limit.
-- Safe-to-spend is a planning estimate, not financial advice or a guarantee of affordability.
-- The current version is a local, single-user CLI app. It does not connect to bank accounts, sync across devices, encrypt the database, or provide a graphical interface. Treat the database as sensitive personal data and keep it in a private directory.
+- CampusPocket is designed as a local, single-user application.
+- It does not connect to bank accounts.
+- It does not provide cloud synchronization.
+- The SQLite database is not encrypted by default.
+- Safe-to-spend calculations are estimates, not financial advice.
 
-## Version history
+Keep the database in a private directory and avoid committing personal financial records.
 
-- **0.1:** fixed-precision money, income/expense model, balance calculation, budget planning, initial tests.
-- **0.2:** SQLite persistence, stable transaction IDs, delete transaction, category spending report, expanded tests and documentation.
+## Version History
+
+**Version 0.1**
+- Fixed-precision money handling.
+- Income and expense model.
+- Balance calculations.
+- Budget planning.
+- Initial automated tests.
+
+**Version 0.2**
+- SQLite persistence.
+- Stable transaction IDs.
+- Transaction deletion.
+- Category spending summaries.
+- C++ REST API.
+- React frontend.
+- Category budget management.
+- Expanded automated tests.
+
+---
+
+**CampusPocket | Student Financial Management**

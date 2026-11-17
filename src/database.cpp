@@ -55,6 +55,15 @@ void Database::initialize() {
             amount_paise INTEGER NOT NULL CHECK(amount_paise > 0),
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
+        CREATE TABLE IF NOT EXISTS category_budgets (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            category TEXT NOT NULL CHECK(length(trim(category)) > 0),
+            month INTEGER NOT NULL CHECK(month BETWEEN 1 AND 12),
+            year INTEGER NOT NULL CHECK(year >= 2000),
+            amount_paise INTEGER NOT NULL CHECK(amount_paise > 0),
+            UNIQUE(category, month, year)
+        );
+
         CREATE INDEX IF NOT EXISTS idx_transactions_category ON transactions(category);
         CREATE INDEX IF NOT EXISTS idx_transactions_created_at ON transactions(created_at);
     )SQL";
@@ -65,6 +74,42 @@ void Database::initialize() {
         sqlite3_free(error);
         throw std::runtime_error("Database initialization failed: " + message);
     }
+}
+
+
+void Database::save_category_budget(const CategoryBudget& budget) {
+    if (budget.category.empty() ||
+        budget.category.find_first_not_of(" \t\r\n") == std::string::npos) {
+        throw std::invalid_argument("Budget category cannot be empty.");
+    }
+
+    if (budget.month < 1 || budget.month > 12) {
+        throw std::invalid_argument("Month must be between 1 and 12.");
+    }
+
+    if (budget.year < 2000) {
+        throw std::invalid_argument("Year must be at least 2000.");
+    }
+
+    if (budget.amount <= Money::from_paise(0)) {
+        throw std::invalid_argument("Budget amount must be greater than zero.");
+    }
+
+    sqlite3* db = impl_->connection;
+
+    Statement statement(db, R"SQL(
+        INSERT INTO category_budgets(category, month, year, amount_paise)
+        VALUES(?, ?, ?, ?)
+        ON CONFLICT(category, month, year)
+        DO UPDATE SET amount_paise = excluded.amount_paise;
+    )SQL");
+
+    sqlite3_bind_text(statement.get(), 1, budget.category.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_int(statement.get(), 2, budget.month);
+    sqlite3_bind_int(statement.get(), 3, budget.year);
+    sqlite3_bind_int64(statement.get(), 4, budget.amount.paise());
+
+    check_sqlite(sqlite3_step(statement.get()), db, "Save category budget");
 }
 
 std::string Database::save_transaction(const Transaction& transaction) {
@@ -119,6 +164,92 @@ bool Database::delete_transaction(const std::string& id) {
     sqlite3_bind_text(statement.get(), 1, id.c_str(), -1, SQLITE_TRANSIENT);
     check_sqlite(sqlite3_step(statement.get()), impl_->connection, "Delete transaction");
     return sqlite3_changes(impl_->connection) > 0;
+}
+
+
+std::vector<CategoryBudgetSummary>
+Database::list_category_budget_summaries(int month, int year) const {
+    if (month < 1 || month > 12) {
+        throw std::invalid_argument("Month must be between 1 and 12.");
+    }
+
+    if (year < 2000) {
+        throw std::invalid_argument("Year must be at least 2000.");
+    }
+
+    std::vector<CategoryBudgetSummary> summaries;
+
+    Statement query(impl_->connection, R"SQL(
+        SELECT
+            b.category,
+            b.month,
+            b.year,
+            b.amount_paise,
+            COALESCE(SUM(t.amount_paise), 0)
+        FROM category_budgets b
+        LEFT JOIN transactions t
+            ON t.category = b.category
+            AND t.type = 'EXPENSE'
+            AND strftime(
+                '%m',
+                datetime(t.created_at, '+5 hours', '+30 minutes')
+            ) = printf('%02d', b.month)
+            AND strftime(
+                '%Y',
+                datetime(t.created_at, '+5 hours', '+30 minutes')
+            ) = CAST(b.year AS TEXT)
+        WHERE b.month = ? AND b.year = ?
+        GROUP BY b.id
+        ORDER BY b.category;
+    )SQL");
+
+    sqlite3_bind_int(query.get(), 1, month);
+    sqlite3_bind_int(query.get(), 2, year);
+
+    int result;
+
+    while ((result = sqlite3_step(query.get())) == SQLITE_ROW) {
+        const std::string category = column_text(query.get(), 0);
+        const int budget_month = sqlite3_column_int(query.get(), 1);
+        const int budget_year = sqlite3_column_int(query.get(), 2);
+
+        const auto budget_paise = sqlite3_column_int64(query.get(), 3);
+        const auto spent_paise = sqlite3_column_int64(query.get(), 4);
+
+        Money budget_amount = Money::from_paise(budget_paise);
+        Money spent = Money::from_paise(spent_paise);
+        Money remaining = budget_amount - spent;
+
+        const long double percentage =
+            static_cast<long double>(spent_paise) * 100.0L /
+            static_cast<long double>(budget_paise);
+
+        int percentage_used =
+            percentage >= std::numeric_limits<int>::max()
+                ? std::numeric_limits<int>::max()
+                : static_cast<int>(percentage);
+
+        CategoryBudget budget{
+            category,
+            budget_month,
+            budget_year,
+            budget_amount
+        };
+
+        summaries.push_back({
+            budget,
+            spent,
+            remaining,
+            percentage_used,
+            spent_paise > budget_paise
+        });
+    }
+
+    if (result != SQLITE_DONE) {
+        check_sqlite(result, impl_->connection, "Read category budget summaries");
+    }
+
+    return summaries;
 }
 
 std::string Database::filename() const { return filename_; }
